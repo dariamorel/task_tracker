@@ -1,0 +1,274 @@
+{
+  "uid": "golden-signals",
+  "title": "Golden Signals",
+  "description": "Traffic, errors, latency и saturation для tracker-app.",
+  "tags": ["task-tracker", "golden-signals"],
+  "timezone": "browser",
+  "editable": true,
+  "graphTooltip": 1,
+  "refresh": "30s",
+  "schemaVersion": 39,
+  "version": 1,
+  "fiscalYearStartMonth": 0,
+  "time": {"from": "now-1h", "to": "now"},
+  "timepicker": {},
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Traffic",
+      "description": "Сколько HTTP-запросов приложение принимает в секунду.",
+      "datasource": {"type": "prometheus", "uid": "victoriametrics"},
+      "gridPos": {"x": 0, "y": 0, "w": 8, "h": 8},
+      "interval": "15s",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {"type": "prometheus", "uid": "victoriametrics"},
+          "expr": "sum(rate(http_server_requests_seconds_count{namespace=\"task-tracker\",application=\"tracker-app\"}[$__rate_interval]))",
+          "legendFormat": "RPS",
+          "editorMode": "code",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "custom": {"drawStyle": "line", "lineInterpolation": "smooth", "fillOpacity": 18, "showPoints": "never", "spanNulls": true}
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {"displayMode": "list", "placement": "bottom"},
+        "tooltip": {"mode": "single", "sort": "none"}
+      }
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Errors",
+      "description": "Сколько ответов 5xx приложение отдаёт в секунду.",
+      "datasource": {"type": "prometheus", "uid": "victoriametrics"},
+      "gridPos": {"x": 8, "y": 0, "w": 8, "h": 8},
+      "interval": "15s",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {"type": "prometheus", "uid": "victoriametrics"},
+          "expr": "sum(rate(http_server_requests_seconds_count{namespace=\"task-tracker\",application=\"tracker-app\",status=~\"5..\"}[$__rate_interval])) or vector(0)",
+          "legendFormat": "5xx",
+          "editorMode": "code",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "custom": {"drawStyle": "line", "lineInterpolation": "smooth", "fillOpacity": 18, "showPoints": "never", "spanNulls": true}
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {"displayMode": "list", "placement": "bottom"},
+        "tooltip": {"mode": "single", "sort": "none"}
+      }
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Latency p95",
+      "description": "95-й перцентиль времени HTTP-запроса.",
+      "datasource": {"type": "prometheus", "uid": "victoriametrics"},
+      "gridPos": {"x": 16, "y": 0, "w": 8, "h": 8},
+      "interval": "15s",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {"type": "prometheus", "uid": "victoriametrics"},
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket{namespace=\"task-tracker\",application=\"tracker-app\"}[$__rate_interval])))",
+          "legendFormat": "p95",
+          "editorMode": "code",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "custom": {"drawStyle": "line", "lineInterpolation": "smooth", "fillOpacity": 18, "showPoints": "never", "spanNulls": true}
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {"displayMode": "list", "placement": "bottom"},
+        "tooltip": {"mode": "single", "sort": "none"}
+      }
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Потоки Tomcat",
+      "description": "Занятые рабочие потоки коннектора 8080 и их лимит. Когда занятые доходят до лимита, новые запросы ждут.",
+      "datasource": {"type": "prometheus", "uid": "victoriametrics"},
+      "gridPos": {"x": 0, "y": 8, "w": 8, "h": 8},
+      "interval": "15s",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {"type": "prometheus", "uid": "victoriametrics"},
+          "expr": "sum(tomcat_threads_busy_threads{namespace=\"task-tracker\",application=\"tracker-app\",name=\"http-nio-8080\"})",
+          "legendFormat": "занято",
+          "editorMode": "code",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "B",
+          "datasource": {"type": "prometheus", "uid": "victoriametrics"},
+          "expr": "sum(tomcat_threads_config_max_threads{namespace=\"task-tracker\",application=\"tracker-app\",name=\"http-nio-8080\"})",
+          "legendFormat": "лимит",
+          "editorMode": "code",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {"drawStyle": "line", "lineInterpolation": "smooth", "fillOpacity": 10, "showPoints": "never", "spanNulls": true}
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {"displayMode": "list", "placement": "bottom"},
+        "tooltip": {"mode": "multi", "sort": "desc"}
+      }
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Пул HikariCP",
+      "description": "Активные и ожидающие соединения с Postgres рядом с размером пула. pending больше нуля — запросы ждут свободное соединение.",
+      "datasource": {"type": "prometheus", "uid": "victoriametrics"},
+      "gridPos": {"x": 8, "y": 8, "w": 8, "h": 8},
+      "interval": "15s",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {"type": "prometheus", "uid": "victoriametrics"},
+          "expr": "sum(hikaricp_connections_active{namespace=\"task-tracker\",application=\"tracker-app\"})",
+          "legendFormat": "active",
+          "editorMode": "code",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "B",
+          "datasource": {"type": "prometheus", "uid": "victoriametrics"},
+          "expr": "sum(hikaricp_connections_pending{namespace=\"task-tracker\",application=\"tracker-app\"})",
+          "legendFormat": "pending",
+          "editorMode": "code",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "C",
+          "datasource": {"type": "prometheus", "uid": "victoriametrics"},
+          "expr": "sum(hikaricp_connections_max{namespace=\"task-tracker\",application=\"tracker-app\"})",
+          "legendFormat": "max",
+          "editorMode": "code",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {"drawStyle": "line", "lineInterpolation": "smooth", "fillOpacity": 10, "showPoints": "never", "spanNulls": true}
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {"displayMode": "list", "placement": "bottom"},
+        "tooltip": {"mode": "multi", "sort": "desc"}
+      }
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "CPU процесса",
+      "description": "Доля одного ядра, которую занимает процесс tracker-app.",
+      "datasource": {"type": "prometheus", "uid": "victoriametrics"},
+      "gridPos": {"x": 16, "y": 8, "w": 8, "h": 8},
+      "interval": "15s",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {"type": "prometheus", "uid": "victoriametrics"},
+          "expr": "max(process_cpu_usage{namespace=\"task-tracker\",application=\"tracker-app\"})",
+          "legendFormat": "CPU",
+          "editorMode": "code",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "max": 1,
+          "custom": {"drawStyle": "line", "lineInterpolation": "smooth", "fillOpacity": 18, "showPoints": "never", "spanNulls": true}
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {"displayMode": "list", "placement": "bottom"},
+        "tooltip": {"mode": "single", "sort": "none"}
+      }
+    },
+    {
+      "id": 7,
+      "type": "gauge",
+      "title": "SLA пробера",
+      "description": "Доля минут за последние 6 часов, когда tracker-app отвечал на сбор метрик: минуты с up = 1 разделить на все минуты, где ряд up есть. Две минуты сразу после старта up был 0, поэтому значение ниже 100%. Пробер каждые 15 секунд вызывает GET /api/v1/tasks.",
+      "datasource": {"type": "prometheus", "uid": "victoriametrics"},
+      "gridPos": {"x": 0, "y": 16, "w": 8, "h": 8},
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {"type": "prometheus", "uid": "victoriametrics"},
+          "expr": "(count_over_time((max(up{namespace=\"task-tracker\",pod=~\"tracker-app-.*\"}) == 1)[6h:1m]) / count_over_time(max(up{namespace=\"task-tracker\",pod=~\"tracker-app-.*\"})[6h:1m])) * 100 or vector(0)",
+          "legendFormat": "SLA",
+          "editorMode": "code",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "max": 100,
+          "decimals": 2,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {"color": "green", "value": null}
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false},
+        "showThresholdLabels": true,
+        "showThresholdMarkers": true,
+        "textMode": "value",
+        "endpointMarker": "none",
+        "orientation": "auto"
+      }
+    }
+  ]
+}
