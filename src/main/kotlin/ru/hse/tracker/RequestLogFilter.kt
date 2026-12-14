@@ -47,6 +47,9 @@ fun logRequest(
 
 @Component
 class RequestLogFilter : OncePerRequestFilter() {
+    override fun shouldNotFilter(request: HttpServletRequest): Boolean =
+        request.requestURI == "/health" || request.requestURI == "/ready"
+
     override fun doFilterInternal(
         request: HttpServletRequest,
         response: HttpServletResponse,
