@@ -19,7 +19,6 @@ services:
     command: ["ru.hse.tracker.MigrateKt"]
     environment: &appenv
       PORT: 8080
-      APP_VERSION: ${APP_VERSION:-1.0.0}
       DATABASE_URL: jdbc:postgresql://db:5432/tracker
       DATABASE_USER: tracker
       DATABASE_PASSWORD: ${POSTGRES_PASSWORD}

@@ -7,12 +7,12 @@ import io.micrometer.core.instrument.Timer
 import org.springframework.stereotype.Component
 import java.time.Duration
 import java.time.Instant
+import java.util.concurrent.atomic.AtomicLong
 
 @Component
 class AppMetrics(
     registry: MeterRegistry,
     tasks: TaskRepository,
-    info: AppInfo,
 ) {
     private val created = Counter.builder("tasks.created")
         .description("Successfully created tasks")
@@ -28,24 +28,23 @@ class AppMetrics(
         .publishPercentileHistogram()
         .register(registry)
 
-    init {
-        Gauge.builder("tasks.open", tasks) { repo ->
-            try {
-                repo.countOpen().toDouble()
-            } catch (_: Exception) {
-                Double.NaN
-            }
-        }
-            .description("Tasks that are not done, counted in the shared database")
-            .register(registry)
+    private val openTasks = AtomicLong(tasks.countOpen())
 
-        Gauge.builder("application.info", info) { 1.0 }
-            .description("Running build; the version tag is the application version")
-            .tag("version", info.version)
+    init {
+        Gauge.builder("tasks.open", openTasks) { it.get().toDouble() }
+            .description("Tasks that are not done")
             .register(registry)
     }
 
     fun taskCreated() = created.increment()
+
+    fun taskOpened() {
+        openTasks.incrementAndGet()
+    }
+
+    fun taskClosed() {
+        openTasks.decrementAndGet()
+    }
 
     fun <T> recordSave(block: () -> T): T = saveDuration.recordCallable(block)!!
 

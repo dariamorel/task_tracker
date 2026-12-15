@@ -3,9 +3,7 @@ package ru.hse.tracker
 import jakarta.servlet.http.HttpServletRequest
 import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.http.HttpStatus
-import org.springframework.http.ResponseEntity
 import org.springframework.http.converter.HttpMessageNotReadableException
-import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.web.bind.annotation.*
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException
 
@@ -17,23 +15,9 @@ private fun Task.requireValid() {
 }
 
 @RestController
-class HealthController(
-    private val jdbc: JdbcClient,
-    private val info: AppInfo,
-) {
+class HealthController {
     @GetMapping("/health")
-    fun health() = mapOf("status" to "ok", "version" to info.version)
-
-    @GetMapping("/ready")
-    fun ready(): ResponseEntity<Map<String, String>> {
-        return try {
-            jdbc.sql("SELECT 1").query(Int::class.java).single()
-            ResponseEntity.ok(mapOf("status" to "ready", "version" to info.version))
-        } catch (_: Exception) {
-            ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
-                .body(mapOf("status" to "not_ready", "version" to info.version))
-        }
-    }
+    fun health() = mapOf("status" to "ok")
 }
 
 @RestController
@@ -87,6 +71,7 @@ class TaskController(
         val created = metrics.recordSave { repo.create(body) }
         metrics.taskCreated()
         if (created.done) metrics.recordCompletion(created.createdAt!!)
+        else metrics.taskOpened()
         return created
     }
 
@@ -97,15 +82,21 @@ class TaskController(
         val saved = metrics.recordSave {
             repo.update(id, body) ?: throw NotFoundException("task $id not found")
         }
-        if (!before.done && saved.done) metrics.recordCompletion(before.createdAt!!)
+        if (!before.done && saved.done) {
+            metrics.recordCompletion(before.createdAt!!)
+            metrics.taskClosed()
+        } else if (before.done && !saved.done) {
+            metrics.taskOpened()
+        }
         return saved
     }
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun delete(@PathVariable id: Long) {
-        if (repo.findById(id) == null) throw NotFoundException("task $id not found")
+        val existing = repo.findById(id) ?: throw NotFoundException("task $id not found")
         if (!repo.delete(id)) throw NotFoundException("task $id not found")
+        if (!existing.done) metrics.taskClosed()
     }
 }
 
