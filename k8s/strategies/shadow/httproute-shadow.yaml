@@ -1,0 +1,18 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: tracker
+  namespace: task-tracker
+spec:
+  parentRefs:
+    - name: tracker
+  rules:
+    - backendRefs:
+        - name: tracker-v1
+          port: 80
+      filters:
+        - type: RequestMirror
+          requestMirror:
+            backendRef:
+              name: tracker-v2
+              port: 80

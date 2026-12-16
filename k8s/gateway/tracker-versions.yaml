@@ -1,0 +1,125 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: tracker-v1
+  namespace: task-tracker
+  labels:
+    app: tracker-v1
+    version: v1
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: tracker-v1
+  template:
+    metadata:
+      labels:
+        app: tracker-v1
+        version: v1
+    spec:
+      containers:
+      - name: app
+        image: task-tracker:1.0.0
+        imagePullPolicy: Never
+        ports:
+        - name: http
+          containerPort: 8080
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: http
+          initialDelaySeconds: 90
+          periodSeconds: 10
+          failureThreshold: 6
+        readinessProbe:
+          httpGet:
+            path: /ready
+            port: http
+          initialDelaySeconds: 20
+          periodSeconds: 5
+          failureThreshold: 12
+        env:
+        - name: APP_VERSION
+          value: "1.0.0"
+        envFrom:
+        - configMapRef:
+            name: tracker-config
+        - secretRef:
+            name: tracker-secret
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: tracker-v1
+  namespace: task-tracker
+spec:
+  type: ClusterIP
+  selector:
+    app: tracker-v1
+  ports:
+  - name: http
+    port: 80
+    targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: tracker-v2
+  namespace: task-tracker
+  labels:
+    app: tracker-v2
+    version: v2
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: tracker-v2
+  template:
+    metadata:
+      labels:
+        app: tracker-v2
+        version: v2
+    spec:
+      containers:
+      - name: app
+        image: task-tracker:1.0.0
+        imagePullPolicy: Never
+        ports:
+        - name: http
+          containerPort: 8080
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: http
+          initialDelaySeconds: 90
+          periodSeconds: 10
+          failureThreshold: 6
+        readinessProbe:
+          httpGet:
+            path: /ready
+            port: http
+          initialDelaySeconds: 20
+          periodSeconds: 5
+          failureThreshold: 12
+        env:
+        - name: APP_VERSION
+          value: "2.0.0"
+        envFrom:
+        - configMapRef:
+            name: tracker-config
+        - secretRef:
+            name: tracker-secret
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: tracker-v2
+  namespace: task-tracker
+spec:
+  type: ClusterIP
+  selector:
+    app: tracker-v2
+  ports:
+  - name: http
+    port: 80
+    targetPort: http
