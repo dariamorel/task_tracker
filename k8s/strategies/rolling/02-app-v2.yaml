@@ -1,0 +1,50 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: tracker-roll
+  namespace: task-tracker
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: tracker-roll
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  template:
+    metadata:
+      labels:
+        app: tracker-roll
+        version: v2
+    spec:
+      containers:
+      - name: app
+        image: task-tracker:1.0.0
+        imagePullPolicy: Never
+        ports:
+        - name: http
+          containerPort: 8080
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: http
+          initialDelaySeconds: 90
+          periodSeconds: 10
+          failureThreshold: 6
+        readinessProbe:
+          httpGet:
+            path: /ready
+            port: http
+          initialDelaySeconds: 20
+          periodSeconds: 5
+          failureThreshold: 12
+        env:
+        - name: APP_VERSION
+          value: "2.0.0"
+        envFrom:
+        - configMapRef:
+            name: tracker-config
+        - secretRef:
+            name: tracker-secret
